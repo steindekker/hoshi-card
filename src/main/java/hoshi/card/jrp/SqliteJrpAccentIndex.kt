@@ -7,8 +7,11 @@ import java.io.File
 /**
  * Row access to the sentence model's `jrp-accent.sqlite` (schema written by hoshi-pack-builder,
  * a port of anki-enrich `sentence_model.py`). Positions are the server's comma-joined lists.
+ *
+ * Hosts that open `jrp-accent.sqlite` from a `ParcelFileDescriptor` (for example via Hoshi
+ * Reader's shared ContentProvider) implement this interface directly without copying the file.
  */
-internal interface JrpAccentRows : Closeable {
+interface JrpAccentRows : Closeable {
     /** `accent.positions` for the (lemma, reading) row, or null without one. */
     fun positions(lemma: String, reading: String): String?
 

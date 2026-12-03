@@ -75,11 +75,26 @@ class InMemoryPackSettings(url: String = "") : PackSettings {
 }
 
 /**
+ * Optional external read-only pack source (for example opened in place from Hoshi Reader's shared
+ * ContentProvider via `ParcelFileDescriptor` without copying).
+ */
+interface ExternalPackSource {
+    /** Non-null version fingerprint when an external pack is available; null otherwise. */
+    fun availableVersion(): String?
+
+    /** Opens the external pack read-only; caller closes on replacement or failure. */
+    fun open(): PackSource?
+}
+
+/**
  * Owns the downloaded enrichment pack in [directory]: answers lookups while mining and replaces the
  * file when the server's `pack.json` names a new version. The manifest's sentence model (for
  * `{sentence-pitch}`) is installed into [sentenceModel] the same way, each file on its own version.
  * Downloads resume after an interruption and are checked against the manifest's size and SHA-256
  * before they replace the installed file. Only format-2 packs are read.
+ *
+ * When [externalSource] reports an available pack, it is opened in place without copying; if it
+ * disappears or fails to open, lookups fall back to any locally downloaded pack in [directory].
  *
  * Use one instance per [directory] in the whole app. [openConnection] lets the host add headers,
  * such as the setup server's token ([hoshi.card.setup.SetupServerConnections]).
@@ -92,12 +107,14 @@ class EnrichmentPack(
     val sentenceModel: JrpSentenceModel = JrpSentenceModel.inDirectory(directory),
     private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     private val openPack: (File) -> PackSource = ::SqlitePackSource,
+    private val externalSource: ExternalPackSource? = null,
 ) {
     private val packFile = File(directory, EnrichmentPackFormat.FILE_NAME)
     private val partFile = File(directory, EnrichmentPackFormat.FILE_NAME + ".part")
     private val partVersionFile = File(directory, EnrichmentPackFormat.FILE_NAME + ".part-version")
     private val sourceLock = Any()
     private var source: PackSource? = null
+    private var activeExternalVersion: String? = null
 
     /** Set when the installed file is not a readable format-2 pack, so it is not reopened on every lookup. */
     private var rejected = false
@@ -111,11 +128,22 @@ class EnrichmentPack(
     /** The installed pack, or null when none (or an unreadable one) is installed. */
     val info: StateFlow<PackInfo?> = _info.asStateFlow()
 
+    private val _usingExternalSource = MutableStateFlow(false)
+
+    /** Whether the pack is currently served from [externalSource] instead of a local file. */
+    val usingExternalSource: StateFlow<Boolean> = _usingExternalSource.asStateFlow()
+
     /** Whether the sentence model is installed, so `{sentence-pitch}` gets JRP markup. */
     val sentenceModelInstalled: StateFlow<Boolean> = sentenceModel.installed
 
     init {
         scope.launch(ioDispatcher) { refreshInfo() }
+    }
+
+    /** Re-checks [externalSource] and local files, reopening if the external version changed. Blocking. */
+    fun refresh() {
+        sentenceModel.refresh()
+        refreshInfo()
     }
 
     /** The pack's values for [term] read as [reading]; null without an installed pack. Blocking. */
@@ -211,6 +239,7 @@ class EnrichmentPack(
         synchronized(sourceLock) {
             source?.close()
             source = null
+            activeExternalVersion = null
             rejected = false
             check(partFile.renameTo(packFile)) { "Unable to install the enrichment pack." }
         }
@@ -317,7 +346,31 @@ class EnrichmentPack(
 
     /** Callers hold [sourceLock]. A pack in another format counts as not installed. */
     private fun currentSource(): PackSource? {
-        source?.let { return it }
+        val extVersion = externalVersion()
+        source?.let { existing ->
+            if (activeExternalVersion == extVersion) return existing
+            runCatching { existing.close() }
+            source = null
+            activeExternalVersion = null
+        }
+        if (extVersion != null) {
+            val opened = runCatching { externalSource?.open() }
+                .onFailure { logWarning("Unable to open external enrichment pack", it) }
+                .getOrNull()
+            if (opened != null) {
+                if (opened.meta.format == EnrichmentPackFormat.VERSION) {
+                    activeExternalVersion = extVersion
+                    _usingExternalSource.value = true
+                    return opened.also { source = it }
+                }
+                logWarning(
+                    "External enrichment pack has format ${opened.meta.format}, expected ${EnrichmentPackFormat.VERSION}",
+                    null,
+                )
+                runCatching { opened.close() }
+            }
+        }
+        _usingExternalSource.value = false
         if (rejected || !packFile.exists()) return null
         val opened = openPack(packFile)
         if (opened.meta.format != EnrichmentPackFormat.VERSION) {
@@ -326,8 +379,13 @@ class EnrichmentPack(
             rejected = true
             return null
         }
+        activeExternalVersion = null
         return opened.also { source = it }
     }
+
+    private fun externalVersion(): String? = runCatching { externalSource?.availableVersion()?.takeIf { it.isNotBlank() } }
+        .onFailure { logWarning("Unable to query external enrichment pack", it) }
+        .getOrNull()
 
     private fun logWarning(message: String, error: Throwable?) {
         runCatching { Log.w(TAG, message, error) }

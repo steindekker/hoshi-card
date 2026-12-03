@@ -9,9 +9,12 @@ import com.worksap.nlp.sudachi.JapaneseDictionary
 import com.worksap.nlp.sudachi.Morpheme
 import com.worksap.nlp.sudachi.PathAnchor
 import com.worksap.nlp.sudachi.Tokenizer
+import com.worksap.nlp.sudachi.dictionary.BinaryDictionary
 import com.worksap.nlp.sudachi.dictionary.CharacterCategory
 import java.io.Closeable
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * [JrpTokenizer] over Java Sudachi with a SudachiDict system dictionary, producing the same morphemes
@@ -92,13 +95,33 @@ internal class SudachiJrpTokenizer private constructor(
          */
         fun open(systemDic: File): SudachiJrpTokenizer {
             require(systemDic.isFile) { "missing Sudachi dictionary: $systemDic" }
+            return openWithConfig { it.systemDictionary(systemDic.toPath()) }
+        }
+
+        /**
+         * Opens a Sudachi system dictionary from an existing read-only [ByteBuffer] (for example a
+         * `MappedByteBuffer` mapped directly from a `ParcelFileDescriptor` without copying).
+         * Ownership of the mapping transfers to the returned tokenizer until [close].
+         */
+        fun open(systemDic: ByteBuffer): SudachiJrpTokenizer {
+            systemDic.order(ByteOrder.LITTLE_ENDIAN)
+            val binaryDictionary = BinaryDictionary.loadSystem(systemDic)
+            return try {
+                openWithConfig { it.systemDictionary(binaryDictionary) }
+            } catch (e: Throwable) {
+                runCatching { binaryDictionary.close() }
+                throw e
+            }
+        }
+
+        private fun openWithConfig(configureSystemDictionary: (Config) -> Config): SudachiJrpTokenizer {
             val charDef = resourceText("char.def")
             val javaCategories = CharacterCategory().apply {
                 readCharacterDefinition(HoshiRustCharCategory.javaCompatible(charDef).byteInputStream())
             }
-            val config = Config.fromJsonString(CONFIG, PathAnchor.classpath(SudachiJrpTokenizer::class.java))
-                .systemDictionary(systemDic.toPath())
-                .characterDefinition(javaCategories)
+            val config = configureSystemDictionary(
+                Config.fromJsonString(CONFIG, PathAnchor.classpath(SudachiJrpTokenizer::class.java)),
+            ).characterDefinition(javaCategories)
             @Suppress("DEPRECATION")
             val dictionary = DictionaryFactory().create(config) as JapaneseDictionary
             return try {
