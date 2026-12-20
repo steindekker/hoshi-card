@@ -25,6 +25,8 @@ data class SetupManifest(
     val pack: String? = null,
     /** A Yomitan audio server used when offline audio is off, or has no clip for a word. */
     val audioServer: SetupAudioServer? = null,
+    /** Optional extension repositories (manga, anime, novel) preconfigured during Omakase setup. */
+    val extensionRepos: SetupExtensionRepos = SetupExtensionRepos(),
 ) {
     /** Bytes the main setup download fetches (the enrichment pack is sized by its own manifest). */
     val downloadSize: Long
@@ -35,6 +37,23 @@ data class SetupAudioServer(
     val name: String,
     val url: String,
 )
+
+data class SetupExtensionRepo(
+    val url: String,
+    val name: String = "",
+)
+
+data class SetupExtensionRepos(
+    val manga: List<SetupExtensionRepo> = emptyList(),
+    val anime: List<SetupExtensionRepo> = emptyList(),
+    val novel: List<SetupExtensionRepo> = emptyList(),
+) {
+    val isEmpty: Boolean
+        get() = manga.isEmpty() && anime.isEmpty() && novel.isEmpty()
+
+    val totalCount: Int
+        get() = manga.size + anime.size + novel.size
+}
 
 data class SetupSentence(
     val format: Int = SetupCatalog.FORMAT,
@@ -93,6 +112,13 @@ fun parseSetupManifest(raw: String): SetupManifest {
             audioServer = root.obj("audioServer")?.let {
                 SetupAudioServer(name = it.requireString("name"), url = it.requireString("url"))
             },
+            extensionRepos = root.obj("extensionRepos")?.let { repos ->
+                SetupExtensionRepos(
+                    manga = repos.objects("manga").map(::extensionRepo),
+                    anime = repos.objects("anime").map(::extensionRepo),
+                    novel = repos.objects("novel").map(::extensionRepo),
+                )
+            } ?: SetupExtensionRepos(),
         )
     } catch (error: IllegalArgumentException) {
         throw SetupFailure(SetupFailure.Reason.Format, cause = error)
@@ -106,8 +132,19 @@ fun parseSetupManifest(raw: String): SetupManifest {
                 throw SetupFailure(SetupFailure.Reason.Format)
             }
         }
+    (manifest.extensionRepos.manga + manifest.extensionRepos.anime + manifest.extensionRepos.novel)
+        .forEach { repo ->
+            if (repo.url.isBlank()) {
+                throw SetupFailure(SetupFailure.Reason.Format)
+            }
+        }
     return manifest
 }
+
+private fun extensionRepo(json: JsonObject) = SetupExtensionRepo(
+    url = json.requireString("url"),
+    name = json.string("name").orEmpty(),
+)
 
 private fun asset(json: JsonObject) = SetupAsset(
     file = json.requireString("file"),

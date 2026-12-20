@@ -32,7 +32,39 @@ class SetupCatalogTest {
         assertEquals("acc", manifest.sentence.accent.version)
         assertEquals("pack.json", manifest.pack)
         assertEquals(SetupAudioServer("Box", "https://audio.example/?term={term}"), manifest.audioServer)
+        assertTrue(manifest.extensionRepos.isEmpty)
         assertEquals(7L + 6L + 10L, manifest.downloadSize)
+    }
+
+    @Test
+    fun extensionReposParseAndValidate() {
+        val raw = """
+            {"format":1,"dictionaries":[],
+            "sentence":{"format":1,"accent":${asset("jrp-accent.sqlite", "accent".toByteArray(), version = "acc")},
+            "dictionary":${asset("sudachi-system.dic", "dictionary".toByteArray(), version = "dic")}},
+            "extensionRepos":{
+              "manga":[{"name":"Keiyoushi","url":"https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb"}],
+              "anime":[{"name":"Yuzono","url":"https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json"}],
+              "novel":[{"url":"https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json"}]
+            }}
+        """.trimIndent()
+
+        val manifest = parseSetupManifest(raw)
+
+        assertFalse(manifest.extensionRepos.isEmpty)
+        assertEquals(3, manifest.extensionRepos.totalCount)
+        assertEquals(
+            listOf(SetupExtensionRepo("https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb", "Keiyoushi")),
+            manifest.extensionRepos.manga,
+        )
+        assertEquals(
+            listOf(SetupExtensionRepo("https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json", "Yuzono")),
+            manifest.extensionRepos.anime,
+        )
+        assertEquals(
+            listOf(SetupExtensionRepo("https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json", "")),
+            manifest.extensionRepos.novel,
+        )
     }
 
     @Test
@@ -44,6 +76,8 @@ class SetupCatalogTest {
             """{"format":1}""",
             """{"format":1,"dictionaries":[{"file":"x.zip"}],$sentence}""",
             """{"format":1,"dictionaries":[{"file":"","size":1,"sha256":"x"}],$sentence}""",
+            """{"format":1,"dictionaries":[],$sentence,"extensionRepos":{"manga":[{"name":"Bad","url":""}]}}""",
+            """{"format":1,"dictionaries":[],$sentence,"extensionRepos":{"anime":[{"name":"MissingUrl"}]}}""",
         ).forEach { raw ->
             try {
                 parseSetupManifest(raw)
