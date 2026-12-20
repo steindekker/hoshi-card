@@ -1,95 +1,339 @@
+/* ==========================================================================
+   Hoshi Washi Horizon · Contour + Furigana (Monochrome UI, Pitch-Only Color)
+   ========================================================================== */
+html {
+  scrollbar-gutter: stable;
+}
 .card {
-  font-family: "Noto Serif CJK JP";
-  font-size: 16px;
-  border-radius: 12px;
-  margin: 12px;
+  --bg: #f9f6ee;
+  --surface: #f1ebdd;
+  --fg: #25231f;
+  --fg-muted: #6f685d;
+  --rule: rgba(68, 56, 40, 0.14);
+  --rule-strong: rgba(68, 56, 40, 0.3);
+  --jrp-heiban: #2961b8;
+  --jrp-atamadaka: #c7352c;
+  --jrp-nakadaka: #bf720e;
+  --jrp-odaka: #219152;
+  --jrp-kifuku: #bf3b8f;
+  --jrp-unknown: var(--fg);
+
+  margin: 0;
+  padding: 0 0 18px;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif;
+  font-size: 14.5px;
+  line-height: 1.56;
   text-align: center;
+  -webkit-font-smoothing: antialiased;
 }
 
-#word {
-  font-size: 30px;
-  height: 60px;
-  text-align: center;
+.card.nightMode,
+.card.night_mode {
+  --bg: #1c1b19;
+  --surface: #24221f;
+  --fg: #eae5d9;
+  --fg-muted: #9e9688;
+  --rule: rgba(234, 229, 217, 0.11);
+  --rule-strong: rgba(234, 229, 217, 0.28);
+  --jrp-heiban: #78a8de;
+  --jrp-atamadaka: #e07065;
+  --jrp-nakadaka: #e3a858;
+  --jrp-odaka: #68bd88;
+  --jrp-kifuku: #e68ac4;
+  --jrp-unknown: var(--fg);
+}
+
+.h-page {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.h-head-band {
+  padding: 8px 14px 14px;
+}
+
+/* Fixed 26px top slot for pure pitch contour + right audio */
+.h-top {
+  position: relative;
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
+  margin-bottom: 2px;
 }
-
-#word-inner {
-  margin: 0 auto;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-#audio-inner {
-  position: absolute;
-  left: 100%;
-  margin-left: 8px;
-  top: 8px;
+.h-pitch {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-
-.replay-button svg {
-  width: 30px;
-  height: 30px;
-}
-
-.image {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+  padding: 0 32px;
+}
+.h-pitch svg {
+  height: 17px;
+  width: auto;
+  display: block;
+  color: var(--fg);
+  opacity: 0.95;
+}
+.h-pitch svg.pitch-heiban { color: var(--jrp-heiban); }
+.h-pitch svg.pitch-atamadaka { color: var(--jrp-atamadaka); }
+.h-pitch svg.pitch-nakadaka { color: var(--jrp-nakadaka); }
+.h-pitch svg.pitch-odaka { color: var(--jrp-odaka); }
+.h-audio {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.replay-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--fg-muted);
+  opacity: 0.72;
+  transition: opacity 0.12s, color 0.12s;
+}
+.replay-button:hover { opacity: 1; color: var(--fg); }
+.replay-button svg { width: 15px; height: 15px; }
+
+/* PIXEL-LOCKED WORD SLOT (identical ruby DOM on Front & Back) */
+.h-word {
+  height: 50px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 3px;
+  margin-bottom: 12px;
+}
+.h-term {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+}
+#word ruby { ruby-position: over; }
+#word ruby rt {
+  font-size: 0.36em;
+  line-height: 1.05;
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+.hoshi-front #word ruby rt {
+  visibility: hidden;
+  user-select: none;
+  pointer-events: none;
 }
 
-.image img {
-  max-width: 100%;
-  height: 150px;
-  border-radius: 12px;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
-  transition: height 0.2s ease-in-out;
+/* Sentence + monochrome underline cloze */
+.h-sentence {
+  font-size: 17.5px;
+  line-height: 1.46;
+  margin: 0;
+  white-space: pre-wrap;
 }
-
-.meaning {
-  margin-top: 15px;
-  background: white;
-  padding: 16px;
-  border-radius: 16px;
-  font-size: 16px;
-  line-height: 1.7;
-  margin-bottom: 20px;
-  text-align: left;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
-}
-
-.nightMode .meaning {
-  background: #222;
-}
-
-.yomitan-glossary li:not(:last-child) {
-  margin-bottom: 15px;
-}
-
 .cloze {
-  font-weight: 900;
+  font-weight: 700;
+  color: inherit;
+  border-bottom: 1.5px solid var(--rule-strong);
+  padding-bottom: 1px;
 }
 
-#sentence {
-  font-size: 20px;
-  line-height: 1.4;
-  margin-bottom: 16px;
-  white-space: pre-wrap; /* render literal newlines (sentences store \n, not <br>) */
+/* Main tinted content band:
+   - Fold 8 Cover / Phone (< 560px): Meaning FIRST, Image(s) cleanly UNDER Meaning
+   - Fold 8 Inner (560px–799px) & Desktop (>= 800px): right-floated image so text wraps cleanly underneath! */
+.h-content {
+  display: flex;
+  flex-direction: column-reverse;
+  background: var(--surface);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
 }
-
-.extra {
+.h-media {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--rule);
+}
+.h-media img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 150px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+.h-media.multi-img img {
+  min-width: 0;
+  max-width: calc(50% - 3px);
+  max-height: 130px;
+}
+.h-meaning-col {
+  padding: 11px 14px 12px;
 }
 
+/* Fold 8 Inner / Tablet (>= 560px): float image right so definition wraps underneath to 100% width */
+@media (min-width: 560px) {
+  .h-content.has-image {
+    display: flow-root;
+    padding: 14px 18px 15px;
+  }
+  .h-content.has-image .h-meaning-col {
+    padding: 0;
+  }
+  .h-content.has-image .h-media {
+    float: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: 44%;
+    margin: 0 0 12px 18px;
+    padding: 0;
+    border-top: none;
+  }
+  .h-content.has-image .h-media img {
+    max-width: 100%;
+    max-height: 245px;
+  }
+  .h-content.has-image .h-media.multi-img img {
+    max-width: 100%;
+    max-height: 165px;
+  }
+}
+
+/* Desktop (>= 800px): larger relative image size */
+@media (min-width: 800px) {
+  .h-content.has-image {
+    padding: 16px 22px 18px;
+  }
+  .h-content.has-image .h-media {
+    max-width: 48%;
+    margin: 0 0 14px 22px;
+    gap: 10px;
+  }
+  .h-content.has-image .h-media img {
+    max-height: 320px;
+  }
+  .h-content.has-image .h-media.multi-img img {
+    max-height: 205px;
+  }
+}
+
+.h-notes {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  border-left: 2px solid var(--rule-strong);
+  padding-left: 8px;
+  margin-bottom: 7px;
+}
+.h-ex-band {
+  padding: 4px 14px 0;
+}
+.h-extra {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  margin-top: 6px;
+}
+
+/* Clean flat dictionary typography */
+.aa-jj {
+  text-align: left;
+  font-size: 14.5px;
+  line-height: 1.64;
+}
+.aa-jj ruby rt { font-size: 0.54em; opacity: 0.8; }
+.aa-jj ul, .aa-jj ol { margin: 0.15em 0; padding-left: 1.2em; }
+.aa-jj li { margin: 0.05em 0; }
+.aa-jj a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--rule-strong); }
+.aa-je {
+  text-align: left;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--rule);
+  font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--fg-muted);
+}
+
+/* Compact flat examples (no underline on keyword, tighter spacing with dashed separator) */
+.aa-ex { text-align: left; }
+.aa-ex > summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--fg-muted);
+  list-style: none;
+  user-select: none;
+}
+.aa-ex > summary:hover { color: var(--fg); }
+.aa-ex > summary::-webkit-details-marker { display: none; }
+.aa-ex > summary::before { content: "＋ "; }
+.aa-ex[open] > summary::before { content: "－ "; }
+.aa-ex-list { padding: 0 0 6px; }
+.aa-ex-item {
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--rule);
+  line-height: 1.54;
+}
+.aa-ex-item:last-child { border-bottom: none; padding-bottom: 2px; }
+.aa-ex-jp { display: block; font-size: 14.5px; }
+.aa-ex-jp ruby rt { font-size: 0.54em; opacity: 0.78; }
+.aa-ex-kw {
+  font-weight: 700;
+  color: var(--fg);
+}
+.aa-ex-en {
+  display: block;
+  margin-top: 1px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  line-height: 1.44;
+  color: var(--fg-muted);
+}
+
+/* Lightbox & NSFW blur */
+.image img { cursor: zoom-in; }
+.image.nsfw-blur { position: relative; overflow: hidden; }
+.image.nsfw-blur img { filter: blur(18px) brightness(0.82); transition: filter 0.25s ease; }
+.image.nsfw-blur.revealed img { filter: none; }
+.image.nsfw-blur:not(.revealed)::after {
+  content: "NSFW · Tap";
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px; font-weight: 600; color: #fff;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.75);
+  pointer-events: none;
+}
+#img-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0, 0, 0, 0.9); backdrop-filter: blur(4px);
+  z-index: 9999; cursor: zoom-out;
+  align-items: center; justify-content: center;
+  touch-action: manipulation;
+}
+#img-overlay.active { display: flex; }
+#img-overlay img { max-width: 94vw; max-height: 92vh; border-radius: 4px; object-fit: contain; }
+
+/* JRP pitch-accent styles */
 /* ---- JRP pitch-accent styles --------------------------------------------
    Vendored from Ben-Kerman/anki-jrp (GPLv3), pretty-printed. Styles the ruby,
    the pitch-pattern colours, and the hover graph/indicator built by the
@@ -383,175 +627,27 @@
   background-color: initial;
   border-radius: initial;
 }
-/* ---- AnkiAlign custom ------------------------------------------------
-   Lapis serif everywhere + Lapis "feel" (bg / text / elevated card),
-   toned down: softer cream, muted accent, lighter shadows.
-   Kinomoto font-sizes kept untouched. -------------------------------- */
-.card {
-  font-family:
-    "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Serif JP", "Yu Mincho",
-    HanaMinA, HanaMinB, serif;
-  font-weight: 500;
+:root {
+  --jrp-indicator-bar-width: 2px;
+  --jrp-indicator-bar-gap: 1.5px;
+  --jrp-indicator-margin: 8px;
 }
+.jrp-indicator {
+  opacity: 0.82;
+}
+.nightMode .jrp-graph, .night_mode .jrp-graph {
+  background-color: var(--jrp-graph-bg-dark);
+  border-color: var(--jrp-graph-border-dark);
+}
+.nightMode .jrp-graph-bar-unaccented, .night_mode .jrp-graph-bar-unaccented {
+  border-color: white;
+}
+.nightMode .jrp-graph-bar-accented, .night_mode .jrp-graph-bar-accented {
+  border-image-source: url("_jrp-downstep-dark.svg");
+}
+#sentence rt { display: none; }
 
-.card:not(.nightMode) {
-  --bg: #fbf8f1; /* Lapis cream #fffaf0, softened */
-  --fg: #383838;
-  --panel: rgba(0, 0, 0, 0.035); /* Lapis --bg-elevated, lighter */
-  --panel-border: rgba(0, 0, 0, 0.1);
-  --accent: #5566b5; /* Lapis bold #4660f1, muted */
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  /* pitch palette (Migaku-style; overrides the JRP managed :root). Saturated
-     for contrast on the cream bg. heiban=blue atamadaka=red nakadaka=orange
-     odaka=green kifuku=pink unknown=text. */
-  --jrp-heiban: #2563c4;
-  --jrp-atamadaka: #cf2f2f;
-  --jrp-nakadaka: #c8780a;
-  --jrp-odaka: #1f9d57;
-  --jrp-kifuku: #c43d8f;
-  --jrp-unknown: var(--fg);
-}
-.card.nightMode {
-  --bg: #272727; /* Lapis dark #2c2c2c, slightly deeper */
-  --fg: #e7e4dd;
-  --panel: rgba(255, 255, 255, 0.05);
-  --panel-border: rgba(255, 255, 255, 0.13);
-  --accent: #d7dc8a; /* Lapis dark bold #fffd9e, muted */
-  --shadow: none;
-  /* pastel variants, readable on the dark bg */
-  --jrp-heiban: #6fb3ff;
-  --jrp-atamadaka: #ff7b7b;
-  --jrp-nakadaka: #ffb24d;
-  --jrp-odaka: #54cf86;
-  --jrp-kifuku: #ff8ccf;
-  --jrp-unknown: var(--fg);
-}
-
-.card {
-  background-color: var(--bg);
-  color: var(--fg);
-}
-
-/* definition becomes the Lapis-style elevated panel (left accent border) */
-.meaning,
-.nightMode .meaning {
-  background: var(--panel);
-  border-left: 3px solid var(--panel-border);
-  border-radius: 8px;
-  box-shadow: none;
-}
-
-.image img {
-  box-shadow: var(--shadow);
-}
-
-/* hide inline sentence furigana — the JRP unit pop-up already shows reading+pitch
-   on hover/tap. pitch coloring + indicator bars stay; term reading at top stays. */
-#sentence rt {
-  display: none;
-}
-
-/* ---- AnkiAlign definition blocks (enrichment) ---- */
-.aa-jj {
-  text-align: left;
-  font-family: "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
-  font-size: 15px;
-  line-height: 1.8;
-}
-.aa-jj ruby rt {
-  font-size: 0.55em;
-  opacity: 0.85;
-  font-weight: 400;
-}
-.aa-jj ul,
-.aa-jj ol {
-  margin: 0.25em 0;
-  padding-left: 1.3em;
-}
-.aa-jj li {
-  margin: 0.1em 0;
-}
-.aa-jj a {
-  color: inherit;
-  text-decoration: none;
-  border-bottom: 1px dotted rgba(0, 0, 0, 0.18);
-}
-.nightMode .aa-jj a {
-  border-bottom-color: rgba(255, 255, 255, 0.25);
-}
-.aa-je {
-  text-align: left;
-  margin-top: 11px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(0, 0, 0, 0.12);
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: #555;
-}
-.nightMode .aa-je {
-  color: #bbb;
-  border-top-color: rgba(255, 255, 255, 0.15);
-}
-
-/* ---- AnkiAlign example sentences (expandable 例文 block) ---- */
-.aa-ex {
-  text-align: left;
-  margin: 14px 0 20px;
-  background: var(--panel);
-  border-left: 3px solid var(--panel-border);
-  border-radius: 8px;
-}
-.aa-ex > summary {
-  cursor: pointer;
-  padding: 9px 14px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--accent);
-  list-style: none;
-  user-select: none;
-}
-.aa-ex > summary::-webkit-details-marker {
-  display: none;
-}
-.aa-ex > summary::before {
-  content: "▸ ";
-  font-size: 0.85em;
-}
-.aa-ex[open] > summary::before {
-  content: "▾ ";
-}
-.aa-ex-list {
-  margin: 0;
-  padding: 0 14px 12px 14px;
-}
-.aa-ex-item {
-  margin: 0.55em 0;
-  line-height: 1.65;
-}
-.aa-ex-jp {
-  display: block;
-  font-size: 15.5px;
-  font-family: "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
-}
-.aa-ex-jp ruby rt {
-  font-size: 0.55em;
-  opacity: 0.8;
-  font-weight: 400;
-}
-.aa-ex-kw {
-  font-weight: 700;
-}
-.aa-ex-en {
-  display: block;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #666;
-  margin-top: 1px;
-}
-.nightMode .aa-ex-en {
-  color: #aaa;
-}
-
+/* Dictionary normalization */
 /* ---- 広辞苑 → 三省堂 resemblance (layer 3) ----
    広辞苑 has no data-name hooks: it is plain-text headword + 【漢字】, small
    font-size:60% annotation spans, and one <div> per ①②③ sense. Normalize its
@@ -568,29 +664,7 @@
   opacity: 0.65;
 } /* match 三省堂 annotation scale */
 
-#img-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.88);
-  z-index: 9999;
-  cursor: zoom-out;
-  align-items: center;
-  justify-content: center;
-  touch-action: manipulation;
-}
-#img-overlay.active {
-  display: flex;
-}
-#img-overlay img {
-  max-width: 92vw;
-  max-height: 92vh;
-  border-radius: 4px;
-  object-fit: contain;
-}
-.image img {
-  cursor: zoom-in;
-}
+
 
 /* ---- AnkiAlign dict styles (generated) ---- */
 /* daijisen */

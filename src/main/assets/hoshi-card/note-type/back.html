@@ -1,30 +1,39 @@
-<div lang="ja" class="container">
-  <div id="word">
-    <div id="word-inner">
-      {{#Furigana}}{{furigana:Furigana}}{{/Furigana}}{{^Furigana}}{{Term}}{{/Furigana}}
-      <div id="audio-inner">{{#Term Audio}}{{Term Audio}}{{/Term Audio}}{{#Sentence Audio}}{{Sentence Audio}}{{/Sentence Audio}}</div>
+<div lang="ja" class="h-page">
+  <div class="h-head-band">
+    <div class="h-top">
+      <div class="h-pitch" data-pitch-contour-only>{{#Pitch Accent}}{{Pitch Accent}}{{/Pitch Accent}}</div>
+      <div id="audio-inner" class="h-audio">{{#Term Audio}}{{Term Audio}}{{/Term Audio}}{{#Sentence Audio}}{{Sentence Audio}}{{/Sentence Audio}}</div>
+    </div>
+    <div id="word" class="h-word">
+      <span class="h-term">{{#Furigana}}{{furigana:Furigana}}{{/Furigana}}{{^Furigana}}{{Term}}{{/Furigana}}</span>
+    </div>
+    <div id="sentence" class="h-sentence" data-jrp-generate>{{Sentence}}</div>
+  </div>
+
+  <div class="h-content{{#Image}} has-image{{/Image}}">
+    {{#Image}}
+    <div class="image h-media" data-note-tags="{{Tags}}">{{Image}}</div>
+    {{/Image}}
+    <div class="h-meaning-col">
+      {{#Notes}}<div class="notes h-notes">{{Notes}}</div>{{/Notes}}
+      {{#Meaning}}<div class="meaning">{{Meaning}}</div>{{/Meaning}}
+      {{#Expanded Meaning}}<div class="h-extra">{{Expanded Meaning}}</div>{{/Expanded Meaning}}
+      {{#Collapsed Meaning}}<details class="h-extra"><summary>補足</summary><div>{{Collapsed Meaning}}</div></details>{{/Collapsed Meaning}}
     </div>
   </div>
-  <div id="sentence" data-jrp-generate>{{Sentence}}</div>
+
+  {{#Examples}}
+  <div class="h-ex-band">{{Examples}}</div>
+  {{/Examples}}
 </div>
 
-<div class="extra">
-  {{#Pitch Accent}}{{Pitch Accent}}{{/Pitch Accent}}
-  {{#Image}}<div class="image" data-note-tags="{{Tags}}">{{Image}}</div>{{/Image}}
-</div>
-
-
-{{#Notes}}<div class="notes">{{Notes}}</div>{{/Notes}}
-{{#Meaning}}<div class="meaning">{{Meaning}}</div>{{/Meaning}}
-{{#Examples}}{{Examples}}{{/Examples}}
-{{#Expanded Meaning}}<p>{{Expanded Meaning}}</p>{{/Expanded Meaning}}
-{{#Collapsed Meaning}}<details><summary></summary><p><small>{{Collapsed Meaning}}</small></p></details><br>{{/Collapsed Meaning}}
-
-<script id="image-lightbox">
+<script id="hoshi-enhancements">
 (() => {
+  // NSFW blur + tap-to-reveal + multi-image class + lightbox zoom
   for (const wrap of document.querySelectorAll(".image[data-note-tags]")) {
     const tags = (wrap.getAttribute("data-note-tags") || "").toLowerCase().split(/\s+/);
     if (tags.includes("nsfw")) wrap.classList.add("nsfw-blur");
+    if (wrap.querySelectorAll("img").length >= 2) wrap.classList.add("multi-img");
   }
   const overlay = document.createElement("div");
   overlay.id = "img-overlay";
@@ -34,6 +43,11 @@
   for (const img of document.querySelectorAll(".image img")) {
     img.addEventListener("click", (e) => {
       e.stopPropagation();
+      const wrap = img.closest(".image");
+      if (wrap && wrap.classList.contains("nsfw-blur") && !wrap.classList.contains("revealed")) {
+        wrap.classList.add("revealed");
+        return;
+      }
       zoomed.src = img.currentSrc || img.src;
       zoomed.removeAttribute("style");
       overlay.classList.add("active");
@@ -43,9 +57,58 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") overlay.classList.remove("active");
   });
+
+  // Pure-contour mode: strip <text> kana, tighten viewBox to dots+lines, and color by pitch type
+  for (const box of document.querySelectorAll("[data-pitch-contour-only]")) {
+    for (const svg of box.querySelectorAll("svg")) {
+      svg.querySelectorAll("text").forEach((t) => t.remove());
+      const circles = [...svg.querySelectorAll("circle")];
+      if (circles.length === 0) {
+        svg.remove();
+        continue;
+      }
+      const pts = circles
+        .map((c) => {
+          const style = (c.getAttribute("style") || "").replace(/\s+/g, "").toLowerCase();
+          const fill = (c.getAttribute("fill") || "").toLowerCase();
+          return {
+            cx: parseFloat(c.getAttribute("cx") || "0"),
+            cy: parseFloat(c.getAttribute("cy") || "0"),
+            r: parseFloat(c.getAttribute("r") || "5"),
+            hollow: style.includes("fill:none") || fill === "none",
+          };
+        })
+        .sort((a, b) => a.cx - b.cx);
+
+      // Classify accent pattern from circle y-coordinates (lower y = high pitch, higher y = low pitch)
+      if (pts.length >= 2) {
+        let drop = null;
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (pts[i + 1].cy > pts[i].cy + 5) {
+            drop = i + 1;
+            break;
+          }
+        }
+        const moraCount = pts.length - (pts[pts.length - 1].hollow ? 1 : 0);
+        let cls = "pitch-heiban";
+        if (drop === 1) cls = "pitch-atamadaka";
+        else if (drop === moraCount) cls = "pitch-odaka";
+        else if (drop !== null && drop > 1 && drop < moraCount) cls = "pitch-nakadaka";
+        svg.classList.add(cls);
+      }
+
+      const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+      if (vb.length === 4 && vb.every(Number.isFinite)) {
+        const maxY = pts.reduce((m, p) => Math.max(m, p.cy + p.r), 0);
+        const newH = maxY > 0 ? Math.ceil(maxY + 6) : Math.round(vb[3] * 0.56);
+        svg.setAttribute("viewBox", `${vb[0]} ${vb[1]} ${vb[2]} ${newH}`);
+        svg.removeAttribute("width");
+        svg.removeAttribute("height");
+      }
+    }
+  }
 })();
 </script>
-
 <script id="jrp-render">
 (function () {
   "use strict";
@@ -578,16 +641,15 @@
   render();
 })();
 </script>
-
 <script id="hide-redundant-sentence">
 (() => {
-  // Drop the sentence when its surface text just repeats the term (furigana aside).
+  // Drop the sentence when its surface text just repeats the term (furigana & JRP popups aside).
   const sentence = document.getElementById("sentence");
   const word = document.getElementById("word");
   if (!sentence || !word) return;
   const surface = (el) => {
     const clone = el.cloneNode(true);
-    clone.querySelectorAll("rt, #audio-inner").forEach((n) => n.remove());
+    clone.querySelectorAll("rt, #audio-inner, .jrp-graph, .jrp-indicator-container").forEach((n) => n.remove());
     return clone.textContent.replace(/\s+/g, "");
   };
   if (surface(sentence) && surface(sentence) === surface(word)) sentence.style.display = "none";
