@@ -7,8 +7,10 @@
     <div id="word" class="h-word">
       <span class="h-term">{{#Furigana}}{{furigana:Furigana}}{{/Furigana}}{{^Furigana}}{{Term}}{{/Furigana}}</span>
     </div>
-    <div id="sentence" class="h-sentence" data-jrp-generate>{{Sentence}}</div>
+    <div id="sentence" class="h-sentence"{{#Sentence}} data-jrp-generate{{/Sentence}}>{{#Sentence}}{{Sentence}}{{/Sentence}}{{^Sentence}}{{#Cloze Inside}}{{Cloze Before}}<span class="cloze">{{Cloze Inside}}</span>{{Cloze After}}{{/Cloze Inside}}{{/Sentence}}</div>
   </div>
+  <template id="hoshi-cloze-before">{{Cloze Before}}</template>
+  <template id="hoshi-cloze-inside">{{Cloze Inside}}</template>
 
   <div class="h-content{{#Image}} has-image{{/Image}}">
     {{#Image}}
@@ -267,6 +269,7 @@
         const [patClasses, graph, indicators] = buildAccentNodes(this.accentReading(), this.accents, this.isYougen);
         unit.classList.add(patClasses[0]);
         patClasses.slice(1).forEach((pc, i) => unit.classList.add(`${pc}-${i + 2}`));
+        if (this.accents.length > 1) unit.classList.add("jrp-has-alt");
         if (this.uncertain) unit.classList.add("jrp-uncertain");
         unit.append(indicators, graph);
       }
@@ -639,6 +642,107 @@
   };
 
   render();
+})();
+</script>
+<script id="hoshi-sentence-layout">
+(() => {
+  const sentence = document.getElementById("sentence");
+  if (!sentence) return;
+
+  // 1. Mark Cloze Inside inside the JRP-rendered sentence without altering DOM structure between Front & Back.
+  const BIDI_RE = /[\u202a-\u202e\u2066-\u2069]/g;
+  const tplBefore = document.getElementById("hoshi-cloze-before");
+  const tplInside = document.getElementById("hoshi-cloze-inside");
+  const insideRaw = tplInside ? tplInside.content.textContent : "";
+  const insideClean = insideRaw.replace(BIDI_RE, "");
+  if (insideClean && !sentence.querySelector(".cloze")) {
+    const beforeClean = (tplBefore ? tplBefore.content.textContent : "").replace(BIDI_RE, "");
+    const chars = [];
+    const walker = document.createTreeWalker(sentence, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent || parent.closest("rt, #audio-inner, .jrp-graph, .jrp-indicator-container")) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    let textNode;
+    while ((textNode = walker.nextNode())) {
+      const val = textNode.nodeValue;
+      for (let i = 0; i < val.length; i++) {
+        if (!/[\u202a-\u202e\u2066-\u2069]/.test(val[i])) {
+          chars.push({ node: textNode, offset: i, ch: val[i] });
+        }
+      }
+    }
+    const surface = chars.map((c) => c.ch).join("");
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    let pos = 0;
+    while (pos <= surface.length - insideClean.length) {
+      const found = surface.indexOf(insideClean, pos);
+      if (found === -1) break;
+      const dist = Math.abs(found - beforeClean.length);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = found;
+      }
+      pos = found + 1;
+    }
+    if (bestIdx !== -1) {
+      const matched = chars.slice(bestIdx, bestIdx + insideClean.length);
+      const runs = [];
+      for (const item of matched) {
+        const prev = runs[runs.length - 1];
+        if (prev && prev.node === item.node) {
+          prev.end = item.offset + 1;
+        } else {
+          runs.push({ node: item.node, start: item.offset, end: item.offset + 1 });
+        }
+      }
+      for (let i = runs.length - 1; i >= 0; i--) {
+        const { node, start, end } = runs[i];
+        const mid = start > 0 ? node.splitText(start) : node;
+        if (end - start < mid.nodeValue.length) mid.splitText(end - start);
+        const span = document.createElement("span");
+        span.className = "cloze";
+        mid.parentNode.insertBefore(span, mid);
+        span.appendChild(mid);
+      }
+    }
+  }
+
+  // 2. Kinsoku glue: keep prohibited line-start punctuation / opening brackets attached to adjacent .jrp-unit.
+  const NO_START = /^([\u202a-\u202e\u2066-\u2069]*[、。，．！？：；」』】）〉》〕｝…‥ー〜～]+)/;
+  const NO_END = /([「『【（〈《〔｛]+[\u202a-\u202e\u2066-\u2069]*)$/;
+  for (const unit of [...sentence.querySelectorAll(".jrp-unit")]) {
+    let glue = null;
+    const ensureGlue = () => {
+      if (glue) return glue;
+      glue = document.createElement("span");
+      glue.className = "h-glue";
+      unit.parentNode.insertBefore(glue, unit);
+      glue.appendChild(unit);
+      return glue;
+    };
+    const prev = unit.previousSibling;
+    if (prev && prev.nodeType === Node.TEXT_NODE) {
+      const m = prev.nodeValue.match(NO_END);
+      if (m) {
+        const lead = m.index > 0 ? prev.splitText(m.index) : prev;
+        ensureGlue().insertBefore(lead, unit);
+      }
+    }
+    const next = glue ? glue.nextSibling : unit.nextSibling;
+    if (next && next.nodeType === Node.TEXT_NODE) {
+      const m = next.nodeValue.match(NO_START);
+      if (m) {
+        if (m[1].length < next.nodeValue.length) next.splitText(m[1].length);
+        ensureGlue().appendChild(next);
+      }
+    }
+  }
 })();
 </script>
 <script id="hide-redundant-sentence">
